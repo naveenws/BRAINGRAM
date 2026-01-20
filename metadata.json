@@ -1,0 +1,7 @@
+{
+  "name": "BrainGram",
+  "description": "An Instagram-inspired social feed for puzzles, aptitude questions, and brain teasers to keep your mind sharp.",
+  "requestFramePermissions": [
+    "camera"
+  ]
+}
