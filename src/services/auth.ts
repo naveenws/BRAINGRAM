@@ -39,8 +39,19 @@ export const sendPasswordResetEmail = async (email: string): Promise<void> => {
 };
 
 export const signInWithGoogle = async (): Promise<void> => {
-  const { error } = await supabase.auth.signInWithOAuth({ provider: 'google' });
-  if (error) throw new Error(error.message);
+  const redirectTo = typeof window !== 'undefined' ? window.location.origin : 'http://localhost:5173';
+  const { error } = await supabase.auth.signInWithOAuth({
+    provider: 'google',
+    options: { redirectTo }
+  });
+
+  if (error) {
+    const message = error.message || 'Google Sign-In failed.';
+    const friendlyMessage = /not configured|provider|oauth/i.test(message)
+      ? 'Google Sign-In is not configured yet. Finish the Supabase/Google OAuth setup in the dashboard or use email/password instead.'
+      : message;
+    throw new Error(friendlyMessage);
+  }
 };
 
 export const signInWithPhoneOtp = async (phoneNumber: string): Promise<void> => {
