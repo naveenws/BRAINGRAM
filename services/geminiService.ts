@@ -1,9 +1,8 @@
 
 import { GoogleGenAI, Type } from "@google/genai";
-import { Puzzle, Category } from "../types";
+import { Puzzle } from "../types";
 
-// Fix: Initializing GoogleGenAI with named parameter apiKey as per guidelines
-const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
+const ai = new GoogleGenAI({ apiKey: import.meta.env.VITE_GEMINI_API_KEY || '' });
 
 const FALLBACK_PUZZLES: Puzzle[] = [
   {
@@ -62,7 +61,7 @@ const puzzleSchema = {
 
 export const fetchNewPuzzles = async (count: number = 3): Promise<Puzzle[]> => {
   try {
-    if (!process.env.API_KEY) return FALLBACK_PUZZLES;
+    if (!import.meta.env.VITE_GEMINI_API_KEY) return FALLBACK_PUZZLES;
 
     const response = await ai.models.generateContent({
       model: "gemini-3-flash-preview",
