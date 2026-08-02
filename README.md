@@ -19,5 +19,5 @@ A premium, Supabase-authenticated puzzle experience with a modern glassmorphism 
 - Email sign-up, login, reset password, and verification
 - Google sign-in
 - Phone OTP authentication
-- Firestore-backed user profiles
+- Supabase-backed user profiles
 - Existing BrainGram puzzle feed preserved with a premium UI
