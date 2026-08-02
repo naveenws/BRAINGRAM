@@ -44,37 +44,64 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [pendingPhoneConfirmation, setPendingPhoneConfirmation] = useState<string | null>(null);
 
   useEffect(() => {
+    let isMounted = true;
+
     const initialiseAuth = async () => {
-      setLoading(true);
-      const { data: sessionData } = await getCurrentSession();
-      const currentUser = sessionData.session?.user ?? null;
-      if (currentUser) {
-        setUser(currentUser);
-        const existingProfile = await getProfileById(currentUser.id);
-        setProfile(existingProfile ?? (await ensureProfile(currentUser)));
-      } else {
-        setUser(null);
-        setProfile(null);
+      try {
+        setLoading(true);
+        const { data: sessionData } = await getCurrentSession();
+        const currentUser = sessionData.session?.user ?? null;
+        if (!isMounted) return;
+
+        if (currentUser) {
+          setUser(currentUser);
+          const existingProfile = await getProfileById(currentUser.id);
+          if (!isMounted) return;
+          setProfile(existingProfile ?? (await ensureProfile(currentUser)));
+        } else {
+          setUser(null);
+          setProfile(null);
+        }
+      } catch (error) {
+        console.warn('Unable to initialize authentication.', error);
+        if (isMounted) {
+          setUser(null);
+          setProfile(null);
+        }
+      } finally {
+        if (isMounted) setLoading(false);
       }
-      setLoading(false);
     };
 
     void initialiseAuth();
 
     const { data: authListener } = supabase.auth.onAuthStateChange(async (_event, session) => {
-      const currentUser = session?.user ?? null;
-      if (currentUser) {
-        setUser(currentUser);
-        const existingProfile = await getProfileById(currentUser.id);
-        setProfile(existingProfile ?? (await ensureProfile(currentUser)));
-      } else {
-        setUser(null);
-        setProfile(null);
+      try {
+        const currentUser = session?.user ?? null;
+        if (!isMounted) return;
+
+        if (currentUser) {
+          setUser(currentUser);
+          const existingProfile = await getProfileById(currentUser.id);
+          if (!isMounted) return;
+          setProfile(existingProfile ?? (await ensureProfile(currentUser)));
+        } else {
+          setUser(null);
+          setProfile(null);
+        }
+      } catch (error) {
+        console.warn('Unable to sync authentication state.', error);
+        if (isMounted) {
+          setUser(null);
+          setProfile(null);
+        }
+      } finally {
+        if (isMounted) setLoading(false);
       }
-      setLoading(false);
     });
 
     return () => {
+      isMounted = false;
       authListener.subscription.unsubscribe();
     };
   }, []);
