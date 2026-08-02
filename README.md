@@ -1,19 +1,18 @@
 # BrainGram
 
-A premium, Firebase-authenticated puzzle experience with a modern glassmorphism UI.
+A premium, Supabase-authenticated puzzle experience with a modern glassmorphism UI.
 
 ## Setup
 
 1. Copy [.env.example](.env.example) to .env.
-2. Fill in your Firebase and Gemini credentials.
+2. Fill in your Supabase and Gemini credentials.
 3. Install dependencies with `npm install`.
 4. Start the app with `npm run dev`.
 
-## Firebase configuration
+## Supabase configuration
 
-- Enable Authentication, Firestore, Storage, and optionally Analytics in your Firebase project.
-- Add the web app config to [.env.example](.env.example).
-- Deploy the Firestore and Storage rules from [firestore.rules](firestore.rules) and [storage.rules](storage.rules).
+- Enable Authentication, Storage, and the required tables in your Supabase project.
+- Add the project URL and anon key to [.env.example](.env.example).
 
 ## Features
 

@@ -5,11 +5,10 @@ const ProfileScreen: React.FC = () => {
   const { user, profile, signOut, updateProfileDetails, uploadPhoto } = useAuth();
   const [editing, setEditing] = useState(false);
   const [username, setUsername] = useState(profile?.username || '');
-  const [displayName, setDisplayName] = useState(profile?.displayName || '');
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleSave = async () => {
-    await updateProfileDetails({ displayName, username });
+    await updateProfileDetails({ username });
     setEditing(false);
   };
 
@@ -32,7 +31,7 @@ const ProfileScreen: React.FC = () => {
             <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={handleUpload} />
             <div>
               <p className="text-[10px] uppercase tracking-[0.35em] text-[#B3B7D0]">Profile</p>
-              <h2 className="text-2xl font-semibold">{profile?.displayName || user?.displayName || 'BrainGram Learner'}</h2>
+              <h2 className="text-2xl font-semibold">{profile?.username || user?.email || 'BrainGram Learner'}</h2>
               <p className="mt-1 text-sm text-[#8da0ff]">@{profile?.username || 'learner'}</p>
             </div>
           </div>
@@ -46,10 +45,6 @@ const ProfileScreen: React.FC = () => {
               <button onClick={() => setEditing((value) => !value)} className="text-sm text-[#8da0ff]">{editing ? 'Cancel' : 'Edit'}</button>
             </div>
             <div className="space-y-3 text-sm text-[#B3B7D0]">
-              <label className="block">
-                <span className="mb-2 block">Display name</span>
-                <input value={displayName} onChange={(e) => setDisplayName(e.target.value)} disabled={!editing} className="w-full rounded-2xl border border-white/10 bg-[#060814] px-4 py-3 text-white disabled:opacity-70" />
-              </label>
               <label className="block">
                 <span className="mb-2 block">Username</span>
                 <input value={username} onChange={(e) => setUsername(e.target.value)} disabled={!editing} className="w-full rounded-2xl border border-white/10 bg-[#060814] px-4 py-3 text-white disabled:opacity-70" />

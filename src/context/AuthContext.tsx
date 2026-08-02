@@ -1,25 +1,24 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
-import { onAuthStateChanged, type User } from 'firebase/auth';
-import { auth } from '../firebase/config';
+import type { User } from '@supabase/supabase-js';
+import { supabase } from '../lib/supabase';
 import {
-  confirmPhoneOTP,
-  ensureUserProfile,
-  loadUserProfile,
-  logout,
-  sendPhoneOTP,
-  sendResetEmail,
-  signInWithEmailPassword,
-  signInWithGoogle,
   signUpWithEmail,
-  updateUserProfile,
-  uploadProfilePhoto,
-  type UserProfile
-} from '../firebase/authService';
-import type { ConfirmationResult } from 'firebase/auth';
+  signInWithEmailPassword,
+  signOut as supabaseSignOut,
+  sendPasswordResetEmail,
+  signInWithGoogle,
+  signInWithPhoneOtp,
+  verifyPhoneOtp,
+  getCurrentSession,
+  ensureProfile,
+  getProfileById,
+  type ProfileRecord
+} from '../services/auth';
+import { updateProfile, uploadAvatar } from '../services/profile';
 
 interface AuthContextValue {
   user: User | null;
-  profile: UserProfile | null;
+  profile: ProfileRecord | null;
   loading: boolean;
   authError: string | null;
   setAuthError: (message: string | null) => void;
@@ -30,32 +29,44 @@ interface AuthContextValue {
   signInWithGoogleProvider: () => Promise<void>;
   sendPhoneCode: (phoneNumber: string) => Promise<void>;
   confirmPhoneCode: (code: string) => Promise<void>;
-  updateProfileDetails: (updates: Partial<UserProfile>) => Promise<void>;
+  updateProfileDetails: (updates: Partial<ProfileRecord>) => Promise<void>;
   uploadPhoto: (file: File) => Promise<string>;
-  pendingPhoneConfirmation: ConfirmationResult | null;
+  pendingPhoneConfirmation: string | null;
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
-  const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [profile, setProfile] = useState<ProfileRecord | null>(null);
   const [loading, setLoading] = useState(true);
   const [authError, setAuthError] = useState<string | null>(null);
-  const [pendingPhoneConfirmation, setPendingPhoneConfirmation] = useState<ConfirmationResult | null>(null);
+  const [pendingPhoneConfirmation, setPendingPhoneConfirmation] = useState<string | null>(null);
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
+    const initialiseAuth = async () => {
       setLoading(true);
+      const { data: sessionData } = await getCurrentSession();
+      const currentUser = sessionData.session?.user ?? null;
       if (currentUser) {
         setUser(currentUser);
-        const existingProfile = await loadUserProfile(currentUser.uid);
-        if (existingProfile) {
-          setProfile(existingProfile);
-        } else {
-          const freshProfile = await ensureUserProfile(currentUser, 'email');
-          setProfile(freshProfile);
-        }
+        const existingProfile = await getProfileById(currentUser.id);
+        setProfile(existingProfile ?? (await ensureProfile(currentUser)));
+      } else {
+        setUser(null);
+        setProfile(null);
+      }
+      setLoading(false);
+    };
+
+    void initialiseAuth();
+
+    const { data: authListener } = supabase.auth.onAuthStateChange(async (_event, session) => {
+      const currentUser = session?.user ?? null;
+      if (currentUser) {
+        setUser(currentUser);
+        const existingProfile = await getProfileById(currentUser.id);
+        setProfile(existingProfile ?? (await ensureProfile(currentUser)));
       } else {
         setUser(null);
         setProfile(null);
@@ -63,7 +74,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setLoading(false);
     });
 
-    return () => unsubscribe();
+    return () => {
+      authListener.subscription.unsubscribe();
+    };
   }, []);
 
   const signUp = async (email: string, password: string, displayName: string) => {
@@ -71,7 +84,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       const nextUser = await signUpWithEmail(email, password, displayName);
       setUser(nextUser);
-      const nextProfile = await loadUserProfile(nextUser.uid);
+      const nextProfile = await getProfileById(nextUser.id);
       setProfile(nextProfile || null);
     } catch (error) {
       setAuthError((error as Error).message);
@@ -84,7 +97,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       const nextUser = await signInWithEmailPassword(email, password);
       setUser(nextUser);
-      const nextProfile = await loadUserProfile(nextUser.uid);
+      const nextProfile = await getProfileById(nextUser.id);
       setProfile(nextProfile || null);
     } catch (error) {
       setAuthError((error as Error).message);
@@ -93,7 +106,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const signOut = async () => {
-    await logout();
+    await supabaseSignOut();
     setUser(null);
     setProfile(null);
     setPendingPhoneConfirmation(null);
@@ -101,16 +114,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const forgotPassword = async (email: string) => {
     setAuthError(null);
-    await sendResetEmail(email);
+    await sendPasswordResetEmail(email);
   };
 
   const signInWithGoogleProvider = async () => {
     setAuthError(null);
     try {
-      const nextUser = await signInWithGoogle();
-      setUser(nextUser);
-      const nextProfile = await loadUserProfile(nextUser.uid);
-      setProfile(nextProfile || null);
+      await signInWithGoogle();
     } catch (error) {
       setAuthError((error as Error).message);
       throw error;
@@ -120,8 +130,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const sendPhoneCode = async (phoneNumber: string) => {
     setAuthError(null);
     try {
-      const confirmation = await sendPhoneOTP(phoneNumber);
-      setPendingPhoneConfirmation(confirmation);
+      await signInWithPhoneOtp(phoneNumber);
+      setPendingPhoneConfirmation(phoneNumber);
     } catch (error) {
       setAuthError((error as Error).message);
       throw error;
@@ -130,23 +140,23 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const confirmPhoneCode = async (code: string) => {
     if (!pendingPhoneConfirmation) throw new Error('No pending phone verification');
-    const nextUser = await confirmPhoneOTP(pendingPhoneConfirmation, code);
+    const nextUser = await verifyPhoneOtp(pendingPhoneConfirmation, code);
     setUser(nextUser);
-    const nextProfile = await loadUserProfile(nextUser.uid);
+    const nextProfile = await getProfileById(nextUser.id);
     setProfile(nextProfile || null);
     setPendingPhoneConfirmation(null);
   };
 
-  const updateProfileDetails = async (updates: Partial<UserProfile>) => {
+  const updateProfileDetails = async (updates: Partial<ProfileRecord>) => {
     if (!user) throw new Error('No authenticated user');
-    const nextProfile = await updateUserProfile(updates, user);
+    const nextProfile = await updateProfile(user.id, updates);
     setProfile(nextProfile);
   };
 
   const uploadPhoto = async (file: File) => {
     if (!user) throw new Error('No authenticated user');
-    const photoUrl = await uploadProfilePhoto(user, file);
-    setProfile((current) => current ? { ...current, photoURL: photoUrl } : current);
+    const photoUrl = await uploadAvatar(user.id, file);
+    setProfile((current) => current ? { ...current, avatar_url: photoUrl } : current);
     return photoUrl;
   };
 
