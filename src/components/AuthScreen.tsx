@@ -27,7 +27,7 @@ const AuthScreen: React.FC = () => {
         if (!isEmailValid) throw new Error('Please enter a valid email.');
         if (!isPasswordStrong) throw new Error('Use 8+ characters with upper case and a number.');
         await signUp(email, password, displayName || 'BrainGram Learner');
-        setMessage('Account created. Check your inbox to verify your email.');
+        setMessage('Account created. Check your inbox to confirm the email, then sign in.');
       } else if (mode === 'forgot') {
         if (!isEmailValid) throw new Error('Enter a valid email to reset your password.');
         await forgotPassword(email);
@@ -39,9 +39,16 @@ const AuthScreen: React.FC = () => {
       } else {
         if (!isEmailValid) throw new Error('Please enter a valid email.');
         await signIn(email, password);
+        setMessage('Signed in successfully.');
       }
     } catch (error) {
-      setAuthError((error as Error).message);
+      const message = (error as Error).message;
+      const friendlyMessage = /email not confirmed|confirm/i.test(message)
+        ? 'Please confirm your email first, then try signing in again.'
+        : /rate limit|too many/i.test(message)
+          ? 'Too many attempts. Please wait a moment and try again.'
+          : message;
+      setAuthError(friendlyMessage);
     } finally {
       setLoading(false);
     }

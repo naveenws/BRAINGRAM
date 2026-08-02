@@ -23,8 +23,18 @@ export const signUpWithEmail = async (email: string, password: string, displayNa
 };
 
 export const signInWithEmailPassword = async (email: string, password: string): Promise<User> => {
+  await supabase.auth.signOut({ scope: 'global' }).catch(() => undefined);
+
   const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-  if (error || !data.user) throw new Error(error?.message || 'Login failed');
+  if (error || !data.user) {
+    const message = error?.message || 'Login failed';
+    throw new Error(message);
+  }
+
+  if (!data.session) {
+    throw new Error('No session was created. Please confirm your email or try again.');
+  }
+
   return data.user;
 };
 
